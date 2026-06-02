@@ -4,10 +4,13 @@ from controllers import ApplicationController
 class ApplicationMenu:
     def __init__(self):
         self.controller = ApplicationController()
+        self.is_staff = False
 
     def start(self):
         while True:
-            if self.controller.is_logged_in():
+            if self.is_staff:
+                self.staff_menu()
+            elif self.controller.is_logged_in():
                 self.user_menu()
             else:
                 self.main_menu()
@@ -45,9 +48,10 @@ class ApplicationMenu:
         print("1. Browse / Search Catalogue")
         print("2. Login")
         print("3. Register")
-        print("4. Exit")
+        print("4. Staff Portal")
+        print("5. Exit")
         
-        choice = self.get_input("Select an option (1-4): ")
+        choice = self.get_input("Select an option (1-5): ")
         
         if choice == '1':
             self.browse_catalogue()
@@ -56,10 +60,12 @@ class ApplicationMenu:
         elif choice == '3':
             self.register()
         elif choice == '4':
+            self.staff_portal()
+        elif choice == '5':
             print("Thank you for using the Library System. Goodbye!")
             sys.exit(0)
         else:
-            print("[Error] Invalid option. Please select a valid number from 1 to 4.")
+            print("[Error] Invalid option. Please select a valid number from 1 to 5.")
 
     def user_menu(self):
         self.print_header(f"Welcome, {self.controller.current_user.name}")
@@ -154,8 +160,10 @@ class ApplicationMenu:
         if self.controller.is_logged_in():
             if choice == '1':
                 qty = self.get_int_input(f"Enter quantity for '{book.title}': ", min_val=1)
-                self.controller.add_to_cart(book, qty)
-                print(f"Added {qty} of '{book.title}' to cart.")
+                if self.controller.add_to_cart(book, qty):
+                    print(f"Added {qty} of '{book.title}' to cart.")
+                else:
+                    print(f"[Error] Cannot add {qty} copies. Exceeds available stock or item is out of stock.")
             elif choice == '2':
                 self.write_review(book.id)
             elif choice == '3':
@@ -201,10 +209,13 @@ class ApplicationMenu:
                 confirm = self.get_input("Proceed with payment? (Y/N): ").upper()
                 if confirm == 'Y':
                     print("\nProcessing payment...")
-                    print("[Success] Payment has been processed successfully.")
                     order = self.controller.checkout()
-                    print(f"Order {order.id} placed successfully! Thank you for your purchase.")
-                    return
+                    if order:
+                        print("[Success] Payment has been processed successfully.")
+                        print(f"Order {order.id} placed successfully! Thank you for your purchase.")
+                        return
+                    else:
+                        print("[Error] Checkout failed. One or more items in your cart exceed available stock.")
                 else:
                     print("Checkout cancelled.")
             elif choice == '2':
@@ -213,8 +224,10 @@ class ApplicationMenu:
                     idx = int(idx_str) - 1
                     if 0 <= idx < len(self.controller.cart):
                         new_qty = self.get_int_input("Enter new quantity (0 to remove, or type current quantity if you changed your mind): ", min_val=0)
-                        self.controller.update_cart_quantity(idx, new_qty)
-                        print("Cart updated.")
+                        if self.controller.update_cart_quantity(idx, new_qty):
+                            print("Cart updated.")
+                        else:
+                            print("[Error] Cannot update quantity. Exceeds available stock.")
                     else:
                         print("[Error] Invalid item number.")
                 except ValueError:
@@ -282,3 +295,96 @@ class ApplicationMenu:
                 print("[Error] Could not submit review.")
         else:
             print("Review submission cancelled.")
+
+    def staff_portal(self):
+        self.print_header("Staff Portal")
+        print("Type 'CANCEL' to go back.")
+        password = self.get_input("Enter Staff Password: ")
+        if password.upper() == 'CANCEL':
+            return
+        if password == "admin123":
+            self.is_staff = True
+            print("Staff authentication successful!")
+        else:
+            print("[Error] Invalid staff password.")
+
+    def staff_menu(self):
+        self.print_header("Library System - Staff Menu")
+        print("1. View Inventory Dashboard")
+        print("2. Log Goods Received")
+        print("3. Logout Staff Mode")
+        print("4. Exit")
+        
+        choice = self.get_input("Select an option (1-4): ")
+        
+        if choice == '1':
+            self.view_inventory_dashboard()
+        elif choice == '2':
+            self.log_goods_received_ui()
+        elif choice == '3':
+            self.is_staff = False
+            print("Staff logged out successfully.")
+        elif choice == '4':
+            print("Thank you for using the Library System. Goodbye!")
+            sys.exit(0)
+        else:
+            print("[Error] Invalid option. Please select a valid number from 1 to 4.")
+
+    def view_inventory_dashboard(self):
+        self.print_header("Inventory Dashboard")
+        books = self.controller.get_all_books()
+        if not books:
+            print("No books found in the inventory.")
+            return
+            
+        print(f"{'ID':<5} | {'Title':<25} | {'Stock':<6} | {'Status':<15}")
+        print("-" * 60)
+        for b in books:
+            status = ""
+            if b.stock <= b.low_stock_threshold:
+                status = "[LOW STOCK ALERT]"
+            print(f"{b.id:<5} | {b.title[:25]:<25} | {b.stock:<6} | {status}")
+
+    def log_goods_received_ui(self):
+        self.print_header("Log Goods Received")
+        print("Type 'CANCEL' at any prompt to abort.")
+        
+        query = self.get_input("Search for a book to update (by Title/Author): ")
+        if query.upper() == 'CANCEL':
+            return
+            
+        books = self.controller.search_catalogue(query)
+        if not books:
+            print("No books found matching the search query.")
+            return
+            
+        print("\nMatching Books:")
+        for idx, b in enumerate(books, 1):
+            print(f"{idx}. {b.title} by {b.author} (Current Stock: {b.stock})")
+            
+        sel = self.get_input("\nSelect a book number: ")
+        if sel.upper() == 'CANCEL':
+            return
+            
+        try:
+            idx = int(sel) - 1
+            if 0 <= idx < len(books):
+                selected_book = books[idx]
+                qty_str = self.get_input(f"Enter quantity received for '{selected_book.title}': ")
+                if qty_str.upper() == 'CANCEL':
+                    return
+                try:
+                    qty = int(qty_str)
+                    if qty <= 0:
+                        print("[Error] Quantity must be a positive integer.")
+                        return
+                    if self.controller.log_goods_received(selected_book.id, qty):
+                        print(f"[Success] Stock updated! '{selected_book.title}' now has {selected_book.stock + qty} copies.")
+                    else:
+                        print("[Error] Failed to update stock.")
+                except ValueError:
+                    print("[Error] Invalid input. Quantity must be a valid whole number.")
+            else:
+                print("[Error] Invalid selection. Number out of range.")
+        except ValueError:
+            print("[Error] Invalid input. Please enter a valid number.")

@@ -38,28 +38,36 @@ class Database:
                                 "title": "The Great Gatsby",
                                 "author": "F. Scott Fitzgerald",
                                 "price": 10.99,
-                                "description": "A classic novel of the Jazz Age."
+                                "description": "A classic novel of the Jazz Age.",
+                                "stock": 10,
+                                "low_stock_threshold": 5
                             },
                             {
                                 "id": "b2",
                                 "title": "1984",
                                 "author": "George Orwell",
                                 "price": 8.99,
-                                "description": "Dystopian sci-fi masterpiece."
+                                "description": "Dystopian sci-fi masterpiece.",
+                                "stock": 10,
+                                "low_stock_threshold": 5
                             },
                             {
                                 "id": "b3",
                                 "title": "To Kill a Mockingbird",
                                 "author": "Harper Lee",
                                 "price": 12.50,
-                                "description": "A classic of modern American literature."
+                                "description": "A classic of modern American literature.",
+                                "stock": 10,
+                                "low_stock_threshold": 5
                             },
                             {
                                 "id": "b4",
                                 "title": "Python Crash Course",
                                 "author": "Eric Matthes",
                                 "price": 25.00,
-                                "description": "A hands-on, project-based introduction to programming."
+                                "description": "A hands-on, project-based introduction to programming.",
+                                "stock": 10,
+                                "low_stock_threshold": 5
                             }
                         ]
                         json.dump(initial_books, f, indent=4)

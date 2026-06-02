@@ -51,23 +51,60 @@ class ApplicationController:
     def get_book_by_id(self, book_id: str):
         return self.catalogue.get_book_by_id(book_id)
 
-    def add_to_cart(self, book, quantity: int):
+    def add_to_cart(self, book, quantity: int) -> bool:
+        books_data = self.db.load_table('books')
+        db_book = next((b for b in books_data if b['id'] == book.id), None)
+        if not db_book:
+            return False
+        available_stock = db_book.get('stock', 10)
+        
+        existing_qty = sum(item.quantity for item in self.cart if item.book.id == book.id)
+        if existing_qty + quantity > available_stock:
+            return False
+            
         for item in self.cart:
             if item.book.id == book.id:
                 item.quantity += quantity
-                return
+                return True
         self.cart.append(OrderItem(book, quantity))
+        return True
         
-    def update_cart_quantity(self, index: int, new_quantity: int):
+    def update_cart_quantity(self, index: int, new_quantity: int) -> bool:
         if 0 <= index < len(self.cart):
             if new_quantity == 0:
                 self.cart.pop(index)
+                return True
             else:
+                book = self.cart[index].book
+                books_data = self.db.load_table('books')
+                db_book = next((b for b in books_data if b['id'] == book.id), None)
+                if not db_book:
+                    return False
+                available_stock = db_book.get('stock', 10)
+                if new_quantity > available_stock:
+                    return False
                 self.cart[index].quantity = new_quantity
+                return True
+        return False
 
     def checkout(self) -> Order:
         if not self.current_user or not self.cart:
             return None
+            
+        books_data = self.db.load_table('books')
+        books_lookup = {b['id']: b for b in books_data}
+        
+        for item in self.cart:
+            if item.book.id not in books_lookup:
+                return None
+            available_stock = books_lookup[item.book.id].get('stock', 10)
+            if item.quantity > available_stock:
+                return None
+                
+        for item in self.cart:
+            books_lookup[item.book.id]['stock'] = books_lookup[item.book.id].get('stock', 10) - item.quantity
+            
+        self.db.save_table('books', books_data)
             
         total_price = sum(item.book.price * item.quantity for item in self.cart)
         order = Order(
@@ -83,6 +120,17 @@ class ApplicationController:
         
         self.cart = []  # empty cart after checkout
         return order
+
+    def log_goods_received(self, book_id: str, quantity: int) -> bool:
+        if quantity <= 0:
+            return False
+        books_data = self.db.load_table('books')
+        for b in books_data:
+            if b['id'] == book_id:
+                b['stock'] = b.get('stock', 10) + quantity
+                self.db.save_table('books', books_data)
+                return True
+        return False
 
     def add_review(self, book_id: str, rating: int, comment: str) -> bool:
         if not self.current_user:
