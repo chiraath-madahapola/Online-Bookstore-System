@@ -17,7 +17,7 @@ class Database:
         return cls._instance
 
     def _initialize(self):
-        self.data_dir = os.path.join(os.path.dirname(__file__), 'data')
+        self.data_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'data'))
         os.makedirs(self.data_dir, exist_ok=True)
         self.files = {
             'books': os.path.join(self.data_dir, 'books.json'),

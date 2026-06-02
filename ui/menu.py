@@ -1,5 +1,5 @@
 import sys
-from controller import ApplicationController
+from controllers import ApplicationController
 
 class ApplicationMenu:
     def __init__(self):

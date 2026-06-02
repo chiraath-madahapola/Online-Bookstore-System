@@ -1,7 +1,7 @@
 import uuid
 from models import Customer, OrderItem, Order, Review
 from database import Database
-from catalogue import Catalogue
+from .catalogue import Catalogue
 
 class ApplicationController:
     def __init__(self):
