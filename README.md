@@ -1,3 +1,3 @@
-# Python Library System
+# Online Bookstore System
 
-This is a simple library management system built in Python.
+This is an online bookstore system built in Python.
